@@ -1,0 +1,12 @@
+{
+  "name": "heist",
+  "version": "0.2.0",
+  "description": "HEIST – tömegbe olvadós galériarablós partijáték (Three.js, P2P WebRTC)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tests/run.mjs"
+  }
+}

@@ -1,0 +1,293 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #1d1b26; font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
+canvas#game { display: block; width: 100vw; height: 100vh; }
+.hidden { display: none !important; }
+button {
+  font: inherit; font-weight: bold; padding: 9px 18px; border: 3px solid #000; border-radius: 12px;
+  background: #fde68a; color: #1d1b26; cursor: pointer; box-shadow: 4px 4px 0 #000; transition: transform .08s;
+}
+button:hover:not(:disabled) { transform: translate(-1px, -1px) rotate(-1deg); }
+button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #000; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.big { background: #ffd84a; font-size: 19px; padding: 12px 26px; }
+button.ghost { background: #3a3448; color: #fff; }
+input { font: inherit; padding: 8px 10px; border: 3px solid #000; border-radius: 10px; background: #fff8e1; color: #1d1b26; }
+.small { font-size: 13px; opacity: .65; }
+.error { color: #fca5a5; min-height: 20px; font-weight: bold; text-shadow: 1px 1px 0 #000; }
+.row { display: flex; gap: 10px; align-items: center; }
+
+/* ---- képernyők ---- */
+.screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(circle at 50% 40%, rgba(40, 30, 60, 0.55), rgba(10, 8, 16, 0.85));
+  text-align: center;
+}
+.screen h1 { font-size: 92px; letter-spacing: 10px; color: #ffd84a; text-shadow: 6px 6px 0 #c2410c, 12px 12px 0 #000; transform: rotate(-3deg); }
+.screen h2 { font-size: 26px; color: #fde68a; margin-top: -6px; }
+.card {
+  background: #2a2533; border: 4px solid #000; border-radius: 18px; box-shadow: 8px 8px 0 #000;
+  padding: 22px; display: flex; flex-direction: column; gap: 12px; min-width: 360px; text-align: left;
+}
+.card.wide { width: min(860px, 94vw); }
+.card label { display: flex; flex-direction: column; gap: 6px; font-weight: bold; }
+.card label.check { flex-direction: row; align-items: center; font-weight: normal; font-size: 13px; opacity: .8; }
+.or { text-align: center; opacity: .5; font-size: 13px; }
+.code-input { width: 120px; text-transform: uppercase; letter-spacing: 6px; text-align: center; font-weight: bold; font-size: 20px; }
+
+/* ---- lobby ---- */
+.lobby-head { display: flex; justify-content: space-between; align-items: center; }
+.label { font-weight: bold; letter-spacing: 4px; font-size: 12px; opacity: .7; }
+.room-code { font-size: 44px; font-weight: bold; letter-spacing: 12px; color: #ffd84a; text-shadow: 3px 3px 0 #000; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.cols h3 { margin-bottom: 8px; }
+#players { list-style: none; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+#players li { background: #1d1b26; border: 2px solid #000; border-radius: 10px; padding: 7px 10px; display: flex; align-items: center; gap: 8px; }
+#players li > span:first-child { flex: 1; }
+#players li.me { outline: 2px solid #ffd84a; }
+.tag { font-size: 12px; font-weight: bold; padding: 2px 8px; border-radius: 8px; border: 2px solid #000; }
+.tag.thief { background: #f472b6; color: #1d1b26; }
+.tag.guard { background: #60a5fa; color: #1d1b26; }
+.tag.host { background: #ffd84a; color: #1d1b26; margin-left: 6px; }
+.roles { margin-top: 10px; }
+button.role.thief { background: #f9a8d4; }
+button.role.guard { background: #93c5fd; }
+button.role.active { outline: 3px solid #fff; }
+.setting { display: grid; grid-template-columns: 1fr 110px minmax(44px, auto); align-items: center; gap: 8px; margin-bottom: 8px; }
+.setting b { text-align: right; white-space: nowrap; }
+.foot { justify-content: space-between; margin-top: 6px; }
+
+/* ---- HUD ---- */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#role-badge { position: absolute; top: 18px; left: 18px; font-weight: bold; font-size: 18px; padding: 6px 14px; border: 3px solid #000; border-radius: 10px; box-shadow: 3px 3px 0 #000; }
+#role-badge.thief { background: #f472b6; color: #1d1b26; }
+#role-badge.guard { background: #60a5fa; color: #1d1b26; }
+#timer { position: absolute; top: 16px; right: 18px; font-size: 30px; font-weight: bold; text-shadow: 3px 3px 0 #000; }
+#suspicion { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; width: 320px; }
+#suspicion .label { opacity: 1; text-shadow: 2px 2px 0 #000; }
+#suspicion .bar { height: 16px; border: 3px solid #000; border-radius: 10px; background: #2a2533; overflow: hidden; margin-top: 4px; box-shadow: 3px 3px 0 #000; }
+#suspicion-fill { height: 100%; width: 0%; background: #4ade80; transition: background .2s; }
+#suspicion-hint { margin-top: 6px; font-size: 14px; color: #fca5a5; text-shadow: 1px 1px 0 #000; min-height: 18px; }
+#guard-info { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); text-align: center; font-weight: bold; text-shadow: 2px 2px 0 #000; max-width: 460px; }
+#targets { position: absolute; top: 70px; left: 18px; background: rgba(29, 27, 38, .85); border: 3px solid #000; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.6; }
+#targets:empty { display: none; }
+#targets b { color: #ffd84a; }
+#prompt {
+  position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+  background: #ffd84a; color: #1d1b26; font-weight: bold; padding: 8px 18px; border: 3px solid #000; border-radius: 10px; box-shadow: 4px 4px 0 #000;
+}
+#prompt:empty { display: none; }
+#help { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: 13px; opacity: .75; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+#fps { position: fixed; bottom: 8px; right: 12px; font-size: 12px; opacity: .45; pointer-events: none; }
+#center {
+  position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  font-size: 64px; font-weight: bold; color: #ffd84a; text-shadow: 5px 5px 0 #000;
+}
+#center .sub { font-size: 22px; color: #fff; margin-top: 10px; text-shadow: 2px 2px 0 #000; }
+#click-to-play {
+  position: fixed; top: 55%; left: 50%; transform: translateX(-50%); pointer-events: none;
+  background: rgba(0, 0, 0, .6); padding: 10px 20px; border-radius: 12px; font-weight: bold;
+}
+#tags { position: fixed; inset: 0; pointer-events: none; }
+#tags div {
+  position: absolute; transform: translate(-50%, -100%); font-size: 13px; font-weight: bold; white-space: nowrap;
+  padding: 2px 8px; border-radius: 8px; border: 2px solid #000; color: #1d1b26;
+}
+#tags div.thief { background: #f9a8d4; }
+#tags div.guard { background: #93c5fd; }
+
+select { font: inherit; font-size: 13px; padding: 4px 8px; border: 2px solid #000; border-radius: 8px; background: #fff8e1; color: #1d1b26; margin-left: 6px; }
+
+/* ---- rablás HUD ---- */
+#targets .legend { margin-top: 6px; font-size: 11px; opacity: .65; max-width: 330px; line-height: 1.4; }
+#targets b.done { text-decoration: line-through; opacity: .7; }
+#progress { position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%); width: 340px; text-align: center; font-weight: bold; text-shadow: 2px 2px 0 #000; }
+#progress .bar { height: 18px; border: 3px solid #000; border-radius: 10px; background: #2a2533; overflow: hidden; margin-top: 4px; box-shadow: 3px 3px 0 #000; }
+#progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #f472b6, #ffd84a); }
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#flash.go { animation: flash .45s ease-out; }
+@keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+#volume { width: 140px; margin-left: 6px; accent-color: #ffd84a; }
+
+/* ---- festő műterem ---- */
+#studio { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 8, 16, .72); z-index: 20; }
+.studio-card { background: #2a2533; border: 4px solid #000; border-radius: 18px; box-shadow: 8px 8px 0 #000; padding: 18px; width: min(900px, 96vw); display: flex; flex-direction: column; gap: 12px; }
+.studio-head { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+.studio-head .sim b { font-size: 24px; }
+.studio-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.studio-body .label { font-size: 12px; font-weight: bold; letter-spacing: 3px; opacity: .7; margin-bottom: 4px; }
+.studio-body .frame { border: 10px solid #c9a227; border-radius: 4px; box-shadow: inset 0 0 0 3px #7a5a12, 4px 4px 0 #000; background: #111; line-height: 0; }
+.studio-body canvas { width: 100%; height: auto; display: block; image-rendering: auto; }
+/* álló (3:4) képek: a keret szélességét a képernyő magassága is korlátozza, hogy minden kiférjen */
+.studio-body .pane { display: flex; flex-direction: column; align-items: center; }
+.studio-body .frame { width: min(100%, calc((100vh - 340px) * 0.75 + 20px)); min-width: 160px; }
+.studio-body .frame canvas:not(.ref) { cursor: crosshair; touch-action: none; }
+.tools { display: flex; flex-direction: column; gap: 10px; }
+.palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 34px; height: 34px; padding: 0; border-radius: 50%; box-shadow: 2px 2px 0 #000; }
+.swatch.active { outline: 4px solid #fff; transform: scale(1.12); }
+.sizes { display: flex; gap: 6px; }
+.size { width: 42px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center; background: #fff8e1; }
+.size span { display: block; border-radius: 50%; background: #1d1b26; }
+.size.active, .tool.active { outline: 3px solid #ffd84a; background: #ffd84a; }
+.tool { background: #fff8e1; }
+.studio-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+/* festő: eltérés-térkép és részpontok */
+.studio-head .sim { text-align: right; }
+.studio-head .parts { font-size: 12px; opacity: .75; font-weight: normal; }
+.canvas-frame { position: relative; }
+.canvas-frame .diff { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.canvas-frame .diff.hidden { display: none; }
+#st-diffbtn { user-select: none; touch-action: none; }
+
+/* zárfeltörés */
+#lockpick { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 18; }
+.lp-card { background: #2a2533; border: 4px solid #000; border-radius: 16px; box-shadow: 6px 6px 0 #000; padding: 14px 18px; width: min(420px, 92vw); text-align: center; }
+.lp-title { font-size: 20px; font-weight: bold; margin-bottom: 4px; }
+.lp-rule { font-size: 12px; opacity: .8; margin-bottom: 10px; }
+.lp-slots { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.lp-slots span { width: 46px; height: 54px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: bold; background: #111; border: 3px solid #000; border-radius: 8px; box-shadow: inset 0 0 0 2px #444; color: #ffd84a; }
+.lp-slots span.cur { box-shadow: inset 0 0 0 2px #ffd84a; }
+.lp-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 auto 8px; max-width: 260px; }
+.lp-pad button { padding: 8px 0; font-size: 18px; background: #fff8e1; }
+.lp-pad button.go { background: #ffd84a; font-size: 14px; }
+.lp-pad button:disabled { opacity: .35; }
+.lp-status { font-size: 13px; min-height: 18px; margin-bottom: 6px; color: #fde68a; }
+.lp-hist { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow-y: auto; }
+.lp-hist .row { display: grid; grid-template-columns: 26px 90px 1fr; align-items: center; gap: 6px; background: #1d1b26; border-radius: 6px; padding: 3px 8px; text-align: left; }
+.lp-hist .row b { letter-spacing: 3px; font-size: 16px; }
+.lp-hist .n { opacity: .6; font-size: 12px; }
+#lockpick.jam .lp-card { border-color: #ef4444; animation: lp-shake .25s linear 2; }
+#lockpick.jam .lp-hist { opacity: .45; }
+@keyframes lp-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.lp-help { font-size: 12px; opacity: .7; margin-top: 8px; }
+
+/* fingás töltési idő */
+#fart-cd { position: absolute; right: 16px; bottom: 44px; background: rgba(42, 37, 51, .85); border: 3px solid #000; border-radius: 12px; padding: 6px 10px; font-weight: bold; font-size: 14px; }
+#fart-cd.ready { background: #4ade80; color: #111; }
+#stamina { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: rgba(42, 37, 51, .85); border: 3px solid #000; border-radius: 12px; padding: 4px 10px; }
+#stamina .bar { width: 180px; height: 10px; background: #111; border-radius: 5px; overflow: hidden; }
+#stamina-fill { height: 100%; width: 100%; background: #60a5fa; border-radius: 5px; }
+#stamina.winded #stamina-fill { background: #ef4444; }
+#stamina.winded span { animation: winded .6s infinite alternate; }
+@keyframes winded { to { transform: scale(1.3); } }
+
+#targets .keycard { margin-top: 6px; color: #ffd84a; font-size: 12px; font-weight: bold; }
+
+/* hang */
+.voice-box { margin-top: 14px; padding: 10px; border: 3px dashed rgba(0,0,0,.35); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+#mic-btn.on { background: #4ade80; color: #111; }
+#voice-info { width: 100%; opacity: .75; }
+#players li .vol { width: 70px; }
+#players li .spk { opacity: .15; transition: opacity .1s; }
+#players li .spk.on { opacity: 1; }
+#mic-hud { position: absolute; left: 16px; bottom: 44px; background: rgba(42, 37, 51, .85); border: 3px solid #000; border-radius: 12px; padding: 6px 10px; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+#mic-hud.radio { background: #2563eb; }
+#mic-hud .lvl { width: 50px; height: 8px; background: #111; border-radius: 4px; overflow: hidden; }
+#mic-hud .lvl i { display: block; height: 100%; width: 0; background: #4ade80; }
+#tags .speaking::after { content: ' 🔊'; }
+#tags .ghostTag { opacity: .7; font-style: italic; }
+
+/* ===== összefoglaló / hogyan játszd ===== */
+.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(10, 8, 16, .72); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
+.overlay.hidden { display: none; }
+.overlay .card { position: relative; max-width: 980px; width: 100%; }
+.overlay .close { position: absolute; top: 10px; right: 10px; padding: 4px 12px; }
+.awards { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; }
+.award { background: #2a2533; border: 3px solid #000; border-radius: 12px; box-shadow: 3px 3px 0 #000; padding: 8px 12px; min-width: 150px; }
+.award .ic { font-size: 26px; }
+.award .t { font-weight: bold; color: #ffd84a; }
+.award .n { font-size: 15px; }
+.award .v { font-size: 12px; opacity: .7; }
+.gallery { display: flex; flex-wrap: wrap; gap: 12px; }
+.gallery .item { background: #1d1b26; border: 3px solid #000; border-radius: 12px; padding: 8px; }
+.gallery .pair { display: flex; gap: 6px; }
+.gallery canvas, .gallery img { width: 112px; height: 150px; object-fit: cover; border: 3px solid #b8892c; border-radius: 4px; background: #f3ede0; }
+.gallery .cap { font-size: 12px; margin-top: 4px; }
+.gallery .cap b { color: #ffd84a; }
+.gallery .lab { font-size: 10px; opacity: .6; text-transform: uppercase; letter-spacing: 1px; }
+.table-wrap { overflow-x: auto; }
+#sum-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#sum-table th, #sum-table td { padding: 5px 8px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.12); }
+#sum-table th:first-child, #sum-table td:first-child { text-align: left; }
+#sum-table tr.me td { background: rgba(255, 216, 74, .12); }
+.win-thieves { color: #f9a8d4; }
+.win-guards { color: #93c5fd; }
+.howto-card .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .howto-card .cols { grid-template-columns: 1fr; } }
+.howto-col { background: #1d1b26; border: 3px solid #000; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.45; }
+.howto-col.thief h3 { color: #f9a8d4; }
+.howto-col.guard h3 { color: #93c5fd; }
+.howto-col ol { padding-left: 18px; margin: 6px 0; }
+kbd { background: #fff; color: #111; border: 2px solid #000; border-bottom-width: 3px; border-radius: 5px; padding: 0 5px; font-size: 12px; font-weight: bold; }
+.howto-btn { margin-top: 10px; }
+/* tipp és "láttak" jelzés */
+#tip { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); background: #ffd84a; color: #111; border: 3px solid #000; border-radius: 12px; box-shadow: 4px 4px 0 #000; padding: 8px 14px; font-weight: bold; max-width: 80vw; text-align: center; animation: tip-in .3s ease-out; }
+@keyframes tip-in { from { transform: translate(-50%, -10px); opacity: 0; } }
+#seen { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); background: #ef4444; color: #fff; border: 3px solid #000; border-radius: 12px; padding: 6px 12px; font-weight: bold; }
+#tags .alert { background: #ef4444 !important; color: #fff; font-size: 20px; padding: 0 8px; animation: alert-pop .25s ease-out; }
+@keyframes alert-pop { from { transform: translate(-50%, -100%) scale(1.8); } }
+
+/* hangerő-keverő */
+.mixer { margin: 8px 0; font-size: 13px; width: 100%; }
+.mixer summary { cursor: pointer; font-weight: bold; }
+.mixer label { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; margin-top: 4px; }
+
+/* kinézet-választó */
+.looks-title { margin-top: 14px; }
+.looks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0; }
+.look-card { background: #1d1b26; border: 3px solid #000; border-radius: 10px; padding: 6px 2px 4px; cursor: pointer; text-align: center; font-size: 10px; line-height: 1.15; color: #ddd; }
+.look-card:hover { transform: translateY(-2px); }
+.look-card.sel { border-color: #ffd84a; box-shadow: 0 0 0 2px #ffd84a; color: #fff; }
+.mini { position: relative; width: 34px; height: 62px; margin: 0 auto 4px; }
+.mini .hd { position: absolute; left: 7px; top: 8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #000; }
+.mini .hr { position: absolute; left: 6px; top: 6px; width: 22px; height: 11px; border-radius: 12px 12px 3px 3px; border: 2px solid #000; border-bottom: none; }
+.mini .hr.spiky { clip-path: polygon(0 100%, 10% 20%, 25% 70%, 40% 0, 55% 70%, 70% 10%, 85% 70%, 100% 25%, 100% 100%); border: none; }
+.mini .hr.long { height: 22px; border-radius: 12px 12px 6px 6px; z-index: -1; }
+.mini .bun { position: absolute; left: 12px; top: 0; width: 10px; height: 9px; border-radius: 50%; border: 2px solid #000; }
+.mini .hat { position: absolute; left: 4px; top: 3px; width: 26px; height: 10px; border-radius: 12px 12px 2px 2px; border: 2px solid #000; }
+.mini .hat.beret { left: 5px; top: 4px; width: 26px; height: 8px; border-radius: 50%; transform: rotate(-12deg); }
+.mini .gl { position: absolute; left: 9px; top: 15px; width: 16px; height: 5px; border: 2px solid #111; border-radius: 3px; }
+.mini .bd { position: absolute; left: 5px; top: 28px; width: 24px; height: 18px; border-radius: 8px 8px 3px 3px; border: 2px solid #000; }
+.mini .bd.fat { left: 3px; width: 28px; }
+.mini .lg { position: absolute; left: 9px; top: 45px; width: 16px; height: 14px; border: 2px solid #000; border-radius: 0 0 3px 3px; }
+.roles-note { margin-top: 4px; opacity: .8; }
+/* szerep-felfedés (Among Us-szerűen) */
+#reveal { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(20,15,30,.85), rgba(5,3,10,.97)); pointer-events: none; animation: reveal-in .5s ease-out; }
+#reveal.hidden { display: none; }
+#reveal.thief #reveal-role { color: #f9a8d4; text-shadow: 0 0 30px #ec4899, 5px 5px 0 #000; }
+#reveal.guard #reveal-role { color: #93c5fd; text-shadow: 0 0 30px #3b82f6, 5px 5px 0 #000; }
+#reveal-role { font-size: min(22vw, 160px); font-weight: 900; letter-spacing: 6px; animation: reveal-pop .7s cubic-bezier(.2,1.6,.4,1); }
+.reveal-sub { font-size: 22px; opacity: .8; letter-spacing: 3px; text-transform: uppercase; }
+#reveal-goal { font-size: 20px; margin-top: 6px; opacity: .9; max-width: 80vw; text-align: center; }
+#reveal-team { margin-top: 26px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+#reveal-team .mate { background: rgba(255,255,255,.08); border: 3px solid #000; border-radius: 12px; padding: 8px 12px; font-weight: bold; text-align: center; }
+#reveal-team .mate .mini { margin-bottom: 6px; }
+@keyframes reveal-in { from { opacity: 0; } }
+@keyframes reveal-pop { from { transform: scale(.3); opacity: 0; } }
+.tag.unknown { background: #4b5563; color: #fff; }
+
+/* automatikus létszám, eredményjelző */
+.setting.auto, .card label.setting.auto { display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 4px; font-weight: normal; }
+.setting.auto input { width: auto; flex: none; }
+.setting.is-auto input[type=range] { opacity: .45; }
+.score { text-align: center; margin: 6px 0; font-size: 15px; }
+.score .thief { color: #f9a8d4; } .score .guard { color: #93c5fd; }
+
+/* célpontlista: bélyegkép + terem/fal */
+#targets .tgt { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#targets .tgt .thumb { width: 30px; height: 40px; object-fit: cover; border: 2px solid #c9a227; border-radius: 3px; flex: none; }
+#targets .tgt .small { font-size: 11px; opacity: .8; }
+
+/* szobakereső */
+.rooms { margin-top: 12px; text-align: left; background: #1d1b26; border: 3px solid #000; border-radius: 12px; padding: 8px 10px; }
+.rooms-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.rooms-head button { padding: 4px 10px; font-size: 13px; }
+#room-list { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; }
+#room-list li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; padding: 5px 4px; border-top: 1px solid #2f2b3a; }
+#room-list li:first-child { border-top: none; }
+#room-list li.empty { display: block; opacity: .7; font-size: 13px; }
+#room-list .cnt { font-weight: bold; }
+#room-list .ph { font-size: 11px; padding: 2px 6px; border-radius: 8px; background: #14532d; }
+#room-list .ph.busy { background: #78350f; }
+#room-list button { padding: 4px 10px; font-size: 13px; }

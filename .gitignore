@@ -1,0 +1,4 @@
+node_modules/
+*.log
+# a festmények eredeti, nagy felbontású változatai (a játék a client/assets/festmenyek kicsinyített képeit használja)
+képek/

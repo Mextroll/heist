@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HEIST – A Nagy Képcsere</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- three.js a CDN-ről (threejs-fundamentals skill importmap mintája), így az oldal tisztán statikus -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="tags"></div>
+
+  <!-- ===== Főmenü ===== -->
+  <section id="menu" class="screen">
+    <h1>HEIST</h1>
+    <h2>A Nagy Képcsere</h2>
+    <div class="card">
+      <label>Neved <input id="name" maxlength="16" placeholder="pl. Mex" /></label>
+      <button id="create" class="big">Szoba létrehozása</button>
+      <label class="check"><input type="checkbox" id="public" /> 🌍 Nyilvános szoba – bárki megtalálja a szobakeresőben</label>
+      <div class="or">vagy</div>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="KÓD" class="code-input" />
+        <button id="join">Csatlakozás</button>
+      </div>
+      <label class="check"><input type="checkbox" id="local" /> Offline teszt (több fül ugyanabban a böngészőben)</label>
+      <div class="rooms">
+        <div class="rooms-head"><b>🔎 Nyílt szobák</b><button id="quick" class="ghost">⚡ Gyors csatlakozás</button></div>
+        <ul id="room-list"><li class="empty">Keresés…</li></ul>
+      </div>
+      <details class="mixer"><summary>🔊 Hangerő</summary>
+        <label>Fő <input type="range" data-mix="main" min="0" max="1" step="0.05" /></label>
+        <label>Effektek <input type="range" data-mix="sfx" min="0" max="1" step="0.05" /></label>
+        <label>Háttér <input type="range" data-mix="amb" min="0" max="1" step="0.05" /></label>
+        <label>Beszéd <input type="range" data-mix="voice" min="0" max="1.5" step="0.05" /></label>
+      </details>
+      <label class="check">Grafika:
+        <select id="quality">
+          <option value="low">Alacsony (gyenge gép)</option>
+          <option value="medium">Közepes (ajánlott)</option>
+          <option value="high">Magas (erős gép)</option>
+        </select>
+      </label>
+      <div id="menu-error" class="error"></div>
+      <button class="howto-btn ghost">❓ Hogyan játszd?</button>
+    </div>
+    <p class="small">Olvadj bele a tömegbe, cseréld ki a festményeket, és juttasd ki az eredetieket a furgonba.</p>
+  </section>
+
+  <!-- ===== Lobby ===== -->
+  <section id="lobby" class="screen hidden">
+    <div class="card wide">
+      <div class="lobby-head">
+        <div>
+          <div class="label">SZOBAKÓD</div>
+          <div id="room-code" class="room-code">----</div>
+        </div>
+        <button id="copy-link">Meghívó link másolása</button>
+      </div>
+
+      <div class="cols">
+        <div>
+          <h3>Játékosok <span id="player-count"></span></h3>
+          <ul id="players"></ul>
+          <h3 class="looks-title">Kinézeted <span class="small">(tolvajként így jelensz meg – ugyanígy néz ki a tömeg egy része is)</span></h3>
+          <div id="look-picker" class="looks"></div>
+          <p class="small roles-note">🎲 Hogy ki lesz <b>tolvaj</b> és ki <b>őr</b>, azt a kör elején sorsoljuk. Az őr egyenruhát kap.</p>
+          <div class="voice-box">
+            <button id="mic-btn">🎤 Mikrofon bekapcsolása</button>
+            <label class="small"><input type="checkbox" id="ptt" /> Nyomva beszélek [V]</label>
+            <div id="voice-info" class="small"></div>
+            <details class="mixer"><summary>🔊 Hangerő</summary>
+              <label>Fő <input type="range" data-mix="main" min="0" max="1" step="0.05" /></label>
+              <label>Effektek <input type="range" data-mix="sfx" min="0" max="1" step="0.05" /></label>
+              <label>Háttér <input type="range" data-mix="amb" min="0" max="1" step="0.05" /></label>
+              <label>Beszéd <input type="range" data-mix="voice" min="0" max="1.5" step="0.05" /></label>
+            </details>
+          </div>
+        </div>
+        <div>
+          <h3>Szabályok <span id="host-only" class="small"></span></h3>
+          <label class="setting auto"><input type="checkbox" id="s-open" /> <span>🌍 Nyilvános szoba <span class="small">(látszik a szobakeresőben)</span></span></label>
+          <label class="setting auto"><input type="checkbox" id="s-auto" /> <span>Automatikus létszám <span class="small">(kb. 1 őr / 3 tolvaj, célpont = tolvajok + 1)</span></span></label>
+          <div class="setting"><span>Őrök (max)</span><input type="range" id="s-guards" min="1" max="4" /><b id="v-guards"></b></div>
+          <div class="setting"><span>Célpont-festmények</span><input type="range" id="s-targets" min="1" max="6" /><b id="v-targets"></b></div>
+          <div class="setting"><span>Kör hossza (perc)</span><input type="range" id="s-minutes" min="3" max="15" /><b id="v-minutes"></b></div>
+          <div class="setting"><span>Hamisítvány szigorúsága</span><input type="range" id="s-strict" min="40" max="90" step="5" /><b id="v-strict"></b></div>
+          <div class="setting"><span>Őr: tévedés kirúgásig</span><input type="range" id="s-mistakes" min="1" max="5" /><b id="v-mistakes"></b></div>
+        </div>
+      </div>
+
+      <div class="row foot">
+        <button id="leave" class="ghost">Kilépés</button>
+        <button class="howto-btn ghost">❓ Hogyan játszd?</button>
+        <button id="show-summary" class="ghost hidden">📊 Előző kör</button>
+        <div id="score" class="score"></div>
+        <div id="lobby-status" class="small"></div>
+        <button id="start" class="big">Kör indítása</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Játék HUD ===== -->
+  <div id="hud" class="hidden">
+    <div id="role-badge"></div>
+    <div id="timer"></div>
+    <div id="suspicion">
+      <div id="suspicion-hint"></div>
+    </div>
+    <div id="guard-info"></div>
+    <div id="targets"></div>
+    <div id="prompt"></div>
+    <div id="fart-cd"></div>
+    <div id="stamina" class="hidden"><span>🏃</span><div class="bar"><div id="stamina-fill"></div></div></div>
+    <div id="mic-hud" class="hidden"></div>
+    <div id="seen" class="hidden">👀 Egy őr látta!</div>
+    <div id="tip" class="hidden"></div>
+    <div id="progress" class="hidden"><div id="progress-label"></div><div class="bar"><div id="progress-fill"></div></div></div>
+    <div id="help">
+      <span id="help-text"><b>WASD</b> séta · <b>Shift</b> futás · <b>Space</b> ugrás · <b>E</b> használ · <b>F</b> felvesz · <b>G</b> eldob · <b>C</b> fotó · <b>P</b> festés · <b>B</b> 💨 · <b>Esc</b> egér</span>
+    </div>
+  </div>
+  <div id="center" class="hidden"></div>
+  <div id="reveal" class="hidden">
+    <div class="reveal-sub">A szereped:</div>
+    <div id="reveal-role"></div>
+    <div id="reveal-goal"></div>
+    <div id="reveal-team"></div>
+  </div>
+
+  <!-- ===== Kör végi összefoglaló ===== -->
+  <div id="summary" class="overlay hidden">
+    <div class="card wide summary-card">
+      <button class="close" id="summary-close">✕</button>
+      <h2 id="sum-title"></h2>
+      <div id="sum-awards" class="awards"></div>
+      <h3>Hamisítványok</h3>
+      <div id="sum-gallery" class="gallery"></div>
+      <h3>Játékosok</h3>
+      <div class="table-wrap"><table id="sum-table"></table></div>
+    </div>
+  </div>
+
+  <!-- ===== Hogyan játszd? ===== -->
+  <div id="howto" class="overlay hidden">
+    <div class="card wide howto-card">
+      <button class="close" id="howto-close">✕</button>
+      <h2>Hogyan játszd?</h2>
+      <div class="cols">
+        <div class="howto-col thief">
+          <h3>🎨 Tolvaj</h3>
+          <ol>
+            <li><b>Olvadj be.</b> Sétálj, ülj le, nézd a képeket – mint a 100 látogató. A futás, ugrálás, lökés <b>feltűnő</b> – ha egy őr épp látott, megjelenik: „👀 Egy őr látta!”.</li>
+            <li><b>Fotózd le</b> a célpontot <kbd>C</kbd>. A bal felső listában látod a képet, a termet és a falat; a termek bejárata fölött tábla lóg.</li>
+            <li><b>Fesd meg</b> padon ülve <kbd>P</kbd>: a fotó alapján, ecsettel és vödörrel. A „Hol tér el?” gomb mutatja a hibát.</li>
+            <li><b>Cseréld ki</b>: a kép előtt tartsd nyomva az <kbd>E</kbd>-t (kivágás, majd beragasztás). <b>30 mp múlva megszólal a riasztó</b>, és az őrök megtudják, melyik teremben történt – addigra tűnj el onnan!</li>
+            <li><b>Vidd ki</b> a feltekert vásznat a furgonhoz, és nyomj <kbd>E</kbd>-t. Ha jön az őr, <kbd>G</kbd>-vel eldobhatod, és később <kbd>F</kbd>-fel visszaveheted – de ha az őr talál rá, visszaakasztja, és kezdheted elölről.</li>
+          </ol>
+          <p><b>Ha elkapnak:</b> az őr vállán nyomkodd gyorsan a <kbd>Space</kbd>-t (kb. 7–8 mp; ha abbahagyod, visszaesik). A cellából a rácsnál <kbd>E</kbd>: <b>kódzár</b> – 🟢 jó szám jó helyen, 🟡 jó szám rossz helyen. Minden újabb bezárásnál nehezebb (3 → 4 → 5 jegy). Egy szabad társad a cella előtt <kbd>E</kbd>-vel kívülről is megfejtheti, és akkor mindenki kijut.</p>
+          <p><b>Futás:</b> <kbd>Shift</kbd> – kb. 6 mp-ig bírod, aztán ki kell fújnod magad.</p>
+          <p><b>Menekülőút:</b> az erkély hátsó ajtaján kiugorhatsz (célozd a matracot!).</p>
+        </div>
+        <div class="howto-col guard">
+          <h3>👮 Őr</h3>
+          <ol>
+            <li><b>Figyelj.</b> Ki fut, ki ugrál, ki matat egy kép körül? Semmilyen jel nem segít – csak a szemed. Ha valahol kicserélnek egy képet, <b>30 mp múlva szól a riasztó</b>, és megtudod, melyik teremben.</li>
+            <li><b>Kapd fel</b> <kbd>F</kbd> – bárkit felkaphatsz, de nem tudhatod biztosan, ki a tolvaj!</li>
+            <li><b>Vidd a cellába</b> (keleti terem, hátul), ott <kbd>E</kbd>. Letenni: <kbd>G</kbd>.</li>
+            <li><b>Földön heverő vászon?</b> <kbd>F</kbd>-fel felveszed, a kép helyén <kbd>E</kbd>-vel visszaakasztod az eredetit.</li>
+            <li><b>Vigyázz:</b> ha ártatlant zársz be, pánik tör ki, és egy idő után kirúgnak – akkor szellemként nézheted tovább.</li>
+          </ol>
+          <p><b>Rádió:</b> <kbd>R</kbd> nyomva – minden őr hallja. <b>Futás:</b> <kbd>Shift</kbd> – kb. 8 mp-ig bírod (egy kicsit tovább, mint a tolvajok).</p>
+        </div>
+      </div>
+      <p class="small">Mindenki: <kbd>E</kbd> használ, <kbd>F</kbd> felvesz, <kbd>G</kbd> eldob, <kbd>B</kbd> 💨 (a közelben állók odanéznek), <kbd>Q</kbd> lökés, <kbd>V</kbd> mikrofon némítás. A közeledben lévőket hallod.</p>
+    </div>
+  </div>
+  <div id="flash"></div>
+  <div id="click-to-play" class="hidden">Kattints a játékhoz</div>
+  <div id="fps"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
